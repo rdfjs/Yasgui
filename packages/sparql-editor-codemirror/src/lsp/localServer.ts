@@ -74,10 +74,31 @@ interface EndpointTerms {
 
 type Token = { from: number; text: string };
 
+// The editor's request arguments other than its own query (graphs, custom arguments), named as a
+// SELECT sends them (the editor names the graph arguments differently while it holds an update)
+function requestParams(request: PopulatedAjaxConfig): URLSearchParams {
+  const selectNames: Record<string, string> = {
+    "using-graph-uri": "default-graph-uri",
+    "using-named-graph-uri": "named-graph-uri",
+  };
+  const params = new URLSearchParams();
+  for (const [name, value] of Object.entries(request.args)) {
+    if (name === "query" || name === "update") continue;
+    for (const item of Array.isArray(value) ? value : [value]) params.append(selectNames[name] ?? name, item);
+  }
+  return params;
+}
+
 // Run a SELECT query with the editor's request settings and collect the IRIs bound to ?term
-async function fetchTerms(request: PopulatedAjaxConfig, query: string, timeout: number): Promise<string[]> {
+async function fetchTerms(
+  request: PopulatedAjaxConfig,
+  params: URLSearchParams,
+  query: string,
+  timeout: number,
+): Promise<string[]> {
   try {
     const url = new URL(request.url, window.location.href);
+    params.forEach((value, name) => url.searchParams.append(name, value));
     url.searchParams.set("query", query);
     const response = await fetch(url, {
       headers: { ...request.headers, Accept: "application/sparql-results+json" },
@@ -218,18 +239,21 @@ function format(editor: SparqlEditor): void {
 export function localLanguageServer(options: LocalLanguageServerOptions = {}): LocalLanguageServerDef {
   const timeout = options.timeout ?? 30000;
   const cache = new Map<string, EndpointTerms>();
-  // The terms of the editor's current endpoint, queried on first use and then kept per endpoint
+  // The terms of the editor's current endpoint, queried on first use and then kept per endpoint and
+  // request arguments (another default graph has other terms)
   const loadTerms = (editor: SparqlEditor): EndpointTerms | undefined => {
     const request = getAjaxConfig(editor);
     if (!request) return undefined;
-    let terms = cache.get(request.url);
+    const params = requestParams(request);
+    const key = `${request.url} ${params}`;
+    let terms = cache.get(key);
     if (!terms) {
       terms = {
-        predicates: fetchTerms(request, options.predicatesQuery ?? DEFAULT_PREDICATES_QUERY, timeout),
-        classes: fetchTerms(request, options.classesQuery ?? DEFAULT_CLASSES_QUERY, timeout),
+        predicates: fetchTerms(request, params, options.predicatesQuery ?? DEFAULT_PREDICATES_QUERY, timeout),
+        classes: fetchTerms(request, params, options.classesQuery ?? DEFAULT_CLASSES_QUERY, timeout),
         prefixes: options.prefixes ? Promise.resolve(options.prefixes) : qlueLs.fetchPrefixMap(request.url),
       };
-      cache.set(request.url, terms);
+      cache.set(key, terms);
     }
     return terms;
   };
