@@ -127,7 +127,8 @@
         color: rgba(0, 0, 0, 0.87);
         background: #fff;
         border: 1px solid rgba(0, 0, 0, 0.26);
-        border-radius: 2px;
+        border-radius: 6px;
+        padding: 4px 6px;
 
         &:focus {
           outline: none;
