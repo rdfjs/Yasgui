@@ -9,7 +9,7 @@ SPARQL Studio and both editors are language-server agnostic. Supply an LSP Web W
 | [`qlue-ls`](https://www.npmjs.com/package/qlue-ls) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | [qluels.worker.ts](https://github.com/rdfjs/Yasgui/blob/main/dev/qluels.worker.ts) |
 | [`swls-wasm`](https://www.npmjs.com/package/swls-wasm) | ✅ | ✅ | ✅ | ✅ | - | - | [swls.worker.ts](https://github.com/rdfjs/Yasgui/blob/main/dev/swls.worker.ts) |
 | [`@traqula/parser-sparql-1-2`](https://www.npmjs.com/package/@traqula/parser-sparql-1-2) | - | - | ✅ | - | - | - | [traqula.worker.ts](https://github.com/rdfjs/Yasgui/blob/main/dev/traqula.worker.ts) |
-| [Built-in](#built-in-codemirror-server) (CodeMirror only) | ✅ | - | - | - | - | - | none, runs without a worker |
+| [Built-in](#built-in-codemirror-server) (CodeMirror only) | ✅ | - | - | - | ✅ | - | none, runs without a worker |
 
 The table covers SPARQL features, not support for other RDF languages. A dash means unavailable in the SPARQL integration. Traqula is a parser wrapped in a small LSP adapter in this repository.
 Both editors provide syntax highlighting when no semantic tokens are available.
@@ -106,7 +106,9 @@ It completes:
 
 Predicates and classes are listed once per endpoint with two SPARQL queries, sent as `GET` with the headers and credentials of the editor's [request settings](./request-config), then filtered in the browser as you type. Suggestions are shortened with the prefixes declared in the query, then with the prefix map; picking one adds its `PREFIX` declaration when missing. Type `<` to match full IRIs instead.
 
-It provides no diagnostics, hover or formatting, and relies on the editor's built-in syntax highlighting.
+The format button (`Shift+Alt+F`) lays the query out with one clause, graph pattern or triple per line, indents each nested level by 2 more spaces and upper-cases keywords. It only changes whitespace and keyword case, and leaves a query with a syntax error untouched. The parser covers SPARQL 1.1, so 1.2 syntax counts as an error.
+
+It provides no diagnostics or hover, and relies on the editor's built-in syntax highlighting.
 
 | Option | Description |
 | --- | --- |
@@ -127,7 +129,7 @@ SELECT DISTINCT ?term WHERE { [] void:classPartition/void:class ?term }`,
 });
 ```
 
-Any object with a `label` and an `extension` (CodeMirror extensions, or a function of the editor returning them) is accepted as a worker-free server, so you can build your own the same way.
+Any object with a `label` and an `extension` (CodeMirror extensions, or a function of the editor returning them) is accepted as a worker-free server, so you can build your own the same way. Give it a `format(editor)` function to handle the format button.
 
 ## Configuration
 

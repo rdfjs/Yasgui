@@ -743,10 +743,20 @@ export class SparqlEditor extends EventEmitter implements IEditor {
     this.cm.dispatch({ changes: { from: line.to, to: line.to, insert: "\n" + line.text } });
   }
   /**
-   * Pretty-print the query via the language server's `textDocument/formatting` request and apply
-   * the returned edits. No-op when no language server is connected (SparqlEditor ships no formatter).
+   * Pretty-print the query. A worker-free server formats it with its own `format`; an LSP server
+   * through a `textDocument/formatting` request, whose edits are applied. No-op when the active
+   * server cannot format, or when there is none.
    */
   public async format(): Promise<void> {
+    const def = this.config.languageServers?.[this.activeLanguageServerIndex];
+    if (def && isLocalServer(def)) {
+      try {
+        await def.format?.(this);
+      } catch (e: any) {
+        this.showLanguageServerError(e?.message || String(e));
+      }
+      return;
+    }
     const client = this.activeClient;
     const plugin = LSPPlugin.get(this.cm);
     if (!client || !plugin) return;
@@ -1182,6 +1192,11 @@ export class SparqlEditor extends EventEmitter implements IEditor {
     if (this.notificationEls[key]) removeClass(this.notificationEls[key], "active");
   }
   private lsErrorNotification?: LspErrorNotification;
+  // Show a message in the bottom-right error notification of the editor
+  private showLanguageServerError(message: string) {
+    if (!this.lsErrorNotification) this.lsErrorNotification = createLspErrorNotification(this.rootEl);
+    this.lsErrorNotification.show(message);
+  }
 
   /**
    * Surface language server errors in the shared bottom-right notification (see
@@ -1193,8 +1208,7 @@ export class SparqlEditor extends EventEmitter implements IEditor {
   private setupLanguageServerErrorNotifications(client: LSPClient) {
     const notify = (message: string) => {
       if (this.destroyed || this.activeClient !== client) return;
-      if (!this.lsErrorNotification) this.lsErrorNotification = createLspErrorNotification(this.rootEl);
-      this.lsErrorNotification.show(message);
+      this.showLanguageServerError(message);
     };
     const tapped = client as LSPClient & { __yasqeErrorListeners?: ((message: string) => void)[] };
     if (tapped.__yasqeErrorListeners) {

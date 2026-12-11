@@ -233,6 +233,19 @@ describe("SparqlEditor", function () {
     );
   });
 
+  it("CodeMirror: worker-free server formats the query from the format button", async () => {
+    await openBuiltInServer();
+    const format = async (query: string) => {
+      await page.evaluate((value) => (window as any).sparqlStudio.editor.setValue(value), query);
+      await page.click(".sparql-editor_format");
+      return page.evaluate(() => (window as any).sparqlStudio.editor.getValue() as string);
+    };
+    expect(await format("select * where{?s a ?c;?p ?o}")).to.equal("SELECT * WHERE {\n  ?s a ?c ;\n    ?p ?o\n}");
+    // A query with a syntax error is left as is, and the reason is shown
+    expect(await format("select * where { ?s ?p }")).to.equal("select * where { ?s ?p }");
+    await page.waitForSelector(".sparql-editor-lsp-error.is-visible");
+  });
+
   it("CodeMirror: local keyword completion follows the server's completion support", async () => {
     await page.goto(page.url().replace("editor_results.html", "codemirror.html"));
     await page.waitForFunction(() => !!(window as any).sparqlStudio?.editor);

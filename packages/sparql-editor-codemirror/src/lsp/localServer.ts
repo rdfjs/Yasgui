@@ -5,7 +5,7 @@
  * {@link localLanguageServer} builds one, to list in `config.languageServers` like any other server.
  * It completes SPARQL keywords and functions, the variables already used in the query, and the
  * predicates and classes of the current endpoint. Those are listed once per endpoint with two SPARQL
- * queries, then filtered locally by CodeMirror as the user types.
+ * queries, then filtered locally by CodeMirror as the user types. It also formats the query.
  */
 import { ensureSyntaxTree, syntaxTree } from "@codemirror/language";
 import { insertCompletionText, pickedCompletion } from "@codemirror/autocomplete";
@@ -16,6 +16,7 @@ import type { Prefixes, PopulatedAjaxConfig } from "@rdfjs/sparql-utils";
 import type { SparqlEditor } from "../index";
 import { sparqlLanguage, keywordCompletionSource } from "./sparqlHighlight";
 import { termPosition } from "./sparqlContext";
+import { formatSparql } from "./sparqlFormat";
 
 /**
  * A language server made of CodeMirror extensions instead of a Web Worker. It is listed in
@@ -30,6 +31,11 @@ export interface LocalLanguageServerDef {
   extension: Extension | ((editor: SparqlEditor) => Extension);
   /** Called when the active endpoint changes, but only while this server is active. */
   onEndpointChange?: (endpoint: string, editor: SparqlEditor) => void;
+  /**
+   * Formats the query of the editor (format button, Shift+Alt+F), by dispatching changes to
+   * `editor.cm`. An error it throws is shown to the user.
+   */
+  format?: (editor: SparqlEditor) => void | Promise<void>;
 }
 
 /** Options of {@link localLanguageServer}. */
@@ -191,9 +197,19 @@ function completionSource(editor: SparqlEditor, loadTerms: () => EndpointTerms |
   };
 }
 
+// Format the query from its syntax tree, keeping the cursor on the token it was on
+function format(editor: SparqlEditor): void {
+  const { state } = editor.cm;
+  const text = state.doc.toString();
+  const tree = ensureSyntaxTree(state, text.length, 1000);
+  const changes = tree && formatSparql(tree, text);
+  if (!changes) throw new Error("Cannot format a query with a syntax error");
+  if (changes.length) editor.cm.dispatch({ changes });
+}
+
 /**
  * A worker-free language server for the CodeMirror editor: completion of keywords, functions,
- * variables, and the predicates and classes of the current endpoint.
+ * variables, and the predicates and classes of the current endpoint, and query formatting.
  *
  * ```ts
  * new SparqlEditor(parent, { languageServers: [localLanguageServer()] });
@@ -227,5 +243,6 @@ export function localLanguageServer(options: LocalLanguageServerOptions = {}): L
       return sparqlLanguage.data.of({ autocomplete: completionSource(editor, () => loadTerms(editor)) });
     },
     onEndpointChange: (_endpoint, editor) => void loadTerms(editor),
+    format,
   };
 }
