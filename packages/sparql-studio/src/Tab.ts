@@ -230,7 +230,12 @@ export class Tab extends EventEmitter {
         buttons.appendChild(lsControls);
       }
     }
-    if (settingsButton) shareGroup?.appendChild(settingsButton);
+    if (!shareGroup) return;
+    // The row is shared: drop the request-configuration button left by the previously shown tab
+    for (const other of Array.from(shareGroup.querySelectorAll(":scope > .tabContextButton"))) {
+      if (other !== settingsButton) other.remove();
+    }
+    if (settingsButton) shareGroup.appendChild(settingsButton);
   }
 
   private initEndpointSelectField() {
