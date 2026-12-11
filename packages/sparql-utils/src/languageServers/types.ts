@@ -26,8 +26,8 @@ export interface LspConnection {
 /** A single configurable field in a {@link LanguageServerSettingsSchema}. The property key it is
  * stored under may be dotted (e.g. `format.tabSize`) to map onto a nested settings object. */
 export interface SettingFieldSchema {
-  /** Widget/value type: checkbox, number input, or text/select. */
-  type: "boolean" | "number" | "string";
+  /** Widget/value type: checkbox, number input (`integer` only accepts whole numbers), or text/select. */
+  type: "boolean" | "number" | "integer" | "string";
   /** Human label shown next to the field (defaults to the property key). */
   title?: string;
   /** Optional helper text shown under the field. */
@@ -36,7 +36,7 @@ export interface SettingFieldSchema {
   default?: boolean | number | string;
   /** When set, a `string` field renders as a `<select>` of these options. */
   enum?: (string | number)[];
-  /** Bounds for `number` fields. */
+  /** Inclusive bounds for `number` and `integer` fields, enforced by the settings form. */
   minimum?: number;
   maximum?: number;
   /** Optional section heading the field is grouped under (e.g. "Formatting"). */

@@ -528,7 +528,7 @@ export const settingsSchema = {
       default: defaultSettings.format.insertSpaces,
     },
     "format.tabSize": {
-      type: "number",
+      type: "integer",
       title: "Indent size",
       group: "Formatting",
       minimum: 1,
@@ -548,7 +548,7 @@ export const settingsSchema = {
       default: defaultSettings.format.filterSameLine,
     },
     "format.lineLength": {
-      type: "number",
+      type: "integer",
       title: "Max line length",
       group: "Formatting",
       minimum: 40,
@@ -568,7 +568,7 @@ export const settingsSchema = {
       default: defaultSettings.format.autoLineBreak,
     },
     "completion.timeoutMs": {
-      type: "number",
+      type: "integer",
       title: "Completion timeout (ms)",
       group: "Completion",
       minimum: 100,
@@ -576,7 +576,7 @@ export const settingsSchema = {
       default: defaultSettings.completion.timeoutMs,
     },
     "completion.resultSizeLimit": {
-      type: "number",
+      type: "integer",
       title: "Max completion results",
       group: "Completion",
       minimum: 1,
@@ -584,7 +584,7 @@ export const settingsSchema = {
       default: defaultSettings.completion.resultSizeLimit,
     },
     "completion.subjectCompletionTriggerLength": {
-      type: "number",
+      type: "integer",
       title: "Subject completion trigger length",
       group: "Completion",
       minimum: 0,
@@ -598,7 +598,7 @@ export const settingsSchema = {
       default: defaultSettings.completion.objectCompletionSuffix,
     },
     "completion.variableCompletionLimit": {
-      type: "number",
+      type: "integer",
       title: "Variable completion limit",
       group: "Completion",
       minimum: 0,

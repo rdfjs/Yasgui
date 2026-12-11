@@ -49,9 +49,31 @@ export function unflatten(flat: Record<string, unknown>): Record<string, any> {
 function fieldDefault(field: SettingFieldSchema): boolean | number | string {
   if (field.default !== undefined) return field.default;
   if (field.type === "boolean") return false;
-  if (field.type === "number") return 0;
+  if (isNumeric(field)) return 0;
   if (field.enum?.length) return field.enum[0];
   return "";
+}
+
+function isNumeric(field: SettingFieldSchema): boolean {
+  return field.type === "number" || field.type === "integer";
+}
+
+/** Why the text typed in a numeric field is not acceptable, or undefined when it is valid. */
+function numberFieldError(field: SettingFieldSchema, raw: string): string | undefined {
+  const { minimum: min, maximum: max } = field;
+  // A number input reports "" for unparsable text, so empty covers both cases
+  const n = raw.trim() === "" ? NaN : Number(raw);
+  const valid =
+    Number.isFinite(n) &&
+    (field.type !== "integer" || Number.isInteger(n)) &&
+    (min === undefined || n >= min) &&
+    (max === undefined || n <= max);
+  if (valid) return undefined;
+  const kind = field.type === "integer" ? "whole number" : "number";
+  if (min !== undefined && max !== undefined) return `Enter a ${kind} between ${min} and ${max}`;
+  if (min !== undefined) return `Enter a ${kind} of at least ${min}`;
+  if (max !== undefined) return `Enter a ${kind} of at most ${max}`;
+  return `Enter a ${kind}`;
 }
 
 const STYLE_ID = "sparql-editor-settings-styles";
@@ -86,6 +108,9 @@ const STYLES = `
   border: 1px solid var(--sparql-editor-btn-border, #ccc); border-radius: 3px;
 }
 .sparql-editor-settings-help { margin: 0 0 4px; font-size: 11px; color: var(--sparql-editor-notification-text, #999); }
+.sparql-editor-settings-row input.sparql-editor-settings-invalid { border-color: #d9534f; outline-color: #d9534f; }
+.sparql-editor-settings-error { margin: 0 0 4px; font-size: 11px; text-align: right; color: #d9534f; }
+.sparql-editor-settings-error[hidden] { display: none; }
 .sparql-editor-settings-footer {
   display: flex; justify-content: flex-end; gap: 8px;
   padding: 12px 16px; border-top: 1px solid var(--sparql-editor-popup-border, #e3e3e3);
@@ -136,6 +161,8 @@ export function openSettingsPanel(opts: SettingsPanelOptions): () => void {
   // Per-field "read current widget value" closures, keyed by setting path, plus a "set" used by Reset.
   const readers = new Map<string, () => boolean | number | string>();
   const resetters: (() => void)[] = [];
+  // Per-field checks run on Apply: each shows/clears its inline error and returns the input when invalid
+  const validators: (() => HTMLInputElement | undefined)[] = [];
 
   // Group the fields, preserving insertion order; ungrouped fields go in a leading anonymous section.
   const groups = new Map<string, [string, SettingFieldSchema][]>();
@@ -160,6 +187,7 @@ export function openSettingsPanel(opts: SettingsPanelOptions): () => void {
       const row = document.createElement("label");
       row.className = "sparql-editor-settings-row";
       const labelText = field.title ?? key;
+      let errorEl: HTMLDivElement | undefined;
 
       if (field.type === "boolean") {
         row.classList.add("sparql-editor-settings-row-bool");
@@ -195,22 +223,42 @@ export function openSettingsPanel(opts: SettingsPanelOptions): () => void {
           });
         } else {
           const input = document.createElement("input");
-          input.type = field.type === "number" ? "number" : "text";
-          if (field.type === "number") {
-            if (field.minimum !== undefined) input.min = String(field.minimum);
-            if (field.maximum !== undefined) input.max = String(field.maximum);
-          }
+          const numeric = isNumeric(field);
+          input.type = numeric ? "number" : "text";
           input.value = String(value);
           row.appendChild(input);
-          readers.set(key, () =>
-            field.type === "number" ? (input.value === "" ? Number(def) : Number(input.value)) : input.value,
-          );
+          readers.set(key, () => (numeric ? Number(input.value) : input.value));
+          let validate: (() => HTMLInputElement | undefined) | undefined;
+          if (numeric) {
+            if (field.minimum !== undefined) input.min = String(field.minimum);
+            if (field.maximum !== undefined) input.max = String(field.maximum);
+            input.step = field.type === "integer" ? "1" : "any";
+            // Inline error under the row, refreshed while typing and checked again on Apply
+            const error = (errorEl = document.createElement("div"));
+            error.className = "sparql-editor-settings-error";
+            error.setAttribute("role", "alert");
+            error.hidden = true;
+            validate = () => {
+              const message = numberFieldError(field, input.value);
+              error.textContent = message ?? "";
+              error.hidden = !message;
+              input.classList.toggle("sparql-editor-settings-invalid", !!message);
+              input.setAttribute("aria-invalid", String(!!message));
+              return message ? input : undefined;
+            };
+            input.addEventListener("input", validate);
+            validators.push(validate);
+            // Flag a previously stored out-of-range value as soon as the panel opens
+            validate();
+          }
           resetters.push(() => {
             input.value = String(def);
+            validate?.();
           });
         }
       }
       section.appendChild(row);
+      if (errorEl) section.appendChild(errorEl);
       if (field.description) {
         const help = document.createElement("div");
         help.className = "sparql-editor-settings-help";
@@ -259,6 +307,12 @@ export function openSettingsPanel(opts: SettingsPanelOptions): () => void {
   resetBtn.addEventListener("click", () => resetters.forEach((r) => r()));
   cancelBtn.addEventListener("click", dispose);
   applyBtn.addEventListener("click", () => {
+    // Refuse to apply while a field is invalid: keep the panel open on the first offending input
+    const invalid = validators.map((validate) => validate()).filter((input) => !!input);
+    if (invalid.length) {
+      invalid[0]!.focus();
+      return;
+    }
     const values: Record<string, unknown> = {};
     for (const [key, read] of readers) values[key] = read();
     onApply(values);
