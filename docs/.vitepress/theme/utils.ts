@@ -5,12 +5,22 @@ export const DEMO_ENDPOINT = "https://sparql.dblp.org/sparql";
 
 export type DevTheme = "light" | "dark";
 
+/** Where the chosen theme is remembered, so it survives navigating between the demo pages. */
+const THEME_STORAGE_KEY = "sparql-studio-demo-theme";
+
 /**
- * Wire the demo page's light/dark switcher: start from the OS preference, and on toggle set the
- * `[data-theme]` attribute (which drives the CSS) and call `onThemeChange` (e.g. editor.setTheme).
+ * Wire the demo page's light/dark switcher: start from the last chosen theme (else the OS
+ * preference), and on toggle set the `[data-theme]` attribute (which drives the CSS), remember the
+ * choice and call `onThemeChange` (e.g. editor.setTheme).
  */
 export function setupThemeToggle(onThemeChange?: (theme: DevTheme) => void): DevTheme {
-  let currentTheme: DevTheme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  const stored = localStorage.getItem(THEME_STORAGE_KEY);
+  let currentTheme: DevTheme =
+    stored === "light" || stored === "dark"
+      ? stored
+      : window.matchMedia("(prefers-color-scheme: dark)").matches
+        ? "dark"
+        : "light";
   document.documentElement.dataset.theme = currentTheme;
   const button = document.getElementById("darkModeToggle");
   const render = () => {
@@ -24,6 +34,7 @@ export function setupThemeToggle(onThemeChange?: (theme: DevTheme) => void): Dev
   button?.addEventListener("click", () => {
     currentTheme = currentTheme === "dark" ? "light" : "dark";
     document.documentElement.dataset.theme = currentTheme;
+    localStorage.setItem(THEME_STORAGE_KEY, currentTheme);
     render();
     onThemeChange?.(currentTheme);
   });
