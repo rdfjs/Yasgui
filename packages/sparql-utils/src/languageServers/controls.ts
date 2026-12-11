@@ -26,6 +26,13 @@ const STYLES = `
   border-left: 4px solid transparent; border-right: 4px solid transparent;
   border-top: 5px solid currentColor;
 }
+/* While a server starts, the caret turns into a spinner */
+.sparql-editor_lsControls.loading .sparql-editor_lsSelect::after {
+  right: 6px; margin-top: -5px; width: 10px; height: 10px; box-sizing: border-box;
+  border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%;
+  animation: sparql-editor-ls-spin 0.7s linear infinite;
+}
+@keyframes sparql-editor-ls-spin { to { transform: rotate(360deg); } }
 .sparql-editor_lsConfigure {
   display: inline-flex; align-items: center; justify-content: center;
   border-radius: 4px;
@@ -70,6 +77,8 @@ export interface LanguageServerControlsOptions {
   getServers: () => LanguageServerInfo[];
   /** Index of the active server, -1 when none is active. */
   getActiveIndex: () => number;
+  /** Index of the server being started, -1 when no switch is in progress (drives the spinner). */
+  getLoadingIndex?: () => number;
   /** Whether that server exposes a settings panel (drives the configure button). */
   isConfigurable: (index: number) => boolean;
   onSelect: (index: number) => void;
@@ -79,7 +88,7 @@ export interface LanguageServerControlsOptions {
 export interface LanguageServerControls {
   /** Wrapper holding the dropdown, the configure button and the (transient) menu. */
   el: HTMLElement;
-  /** Refresh the dropdown label and which buttons are shown. Call after the active server changes. */
+  /** Refresh the dropdown label, spinner and which buttons are shown. Call after the active or loading server changes. */
   update: () => void;
   destroy: () => void;
 }
@@ -155,10 +164,16 @@ export function createLanguageServerControls(opts: LanguageServerControlsOptions
   const update = () => {
     const servers = opts.getServers();
     const active = opts.getActiveIndex();
+    const loading = opts.getLoadingIndex?.() ?? -1;
+    const isLoading = loading >= 0;
     // The dropdown only makes sense with something to switch between
     select.hidden = servers.length < 2;
-    select.textContent = servers[active]?.label ?? "Language server";
-    configure.hidden = !(active >= 0 && opts.isConfigurable(active));
+    // While a server starts, show its label with a spinner
+    select.textContent = servers[isLoading ? loading : active]?.label ?? "Language server";
+    select.title = isLoading ? `Loading ${servers[loading]?.label ?? "language server"}...` : "Select language server";
+    wrapper.classList.toggle("loading", isLoading);
+    wrapper.setAttribute("aria-busy", String(isLoading));
+    configure.hidden = isLoading || !(active >= 0 && opts.isConfigurable(active));
     const configureLabel = `Configure ${servers[active]?.label ?? "language server"}`;
     configure.title = configureLabel;
     configure.setAttribute("aria-label", configureLabel);

@@ -165,6 +165,9 @@ onmessage = function handleIncomingMessage(event: MessageEvent) {
         diagnostics,
       },
     });
+  } else if (method === "shutdown") {
+    // Acknowledge, otherwise the client waits for its stop timeout before switching server
+    postMessage({ jsonrpc: "2.0", id, result: null });
   }
 };
 

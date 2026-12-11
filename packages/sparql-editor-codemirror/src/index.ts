@@ -244,6 +244,8 @@ export class SparqlEditor extends EventEmitter implements IEditor {
    * matches this has been superseded (e.g. the constructor's default 0 followed by a restored
    * preference); it bails before any client setup so we never start a server just to dispose it. */
   private requestedLanguageServerIndex = -1;
+  /** True while the most recently requested switch is still starting (spinner in the switcher). */
+  private lsSwitching = false;
   /** Language server dropdown + configure button in the buttons row (shared with the Monaco editor). */
   private lsControls?: LanguageServerControls;
   /** The `.sparql-editor_buttons` row; the share popup is appended to and positioned within it. */
@@ -522,7 +524,18 @@ export class SparqlEditor extends EventEmitter implements IEditor {
     }
     this.requestedLanguageServerIndex = index;
     // Swallow a prior switch's failure so it doesn't block this one (the chain is reused).
-    this.lsSwitchQueue = this.lsSwitchQueue.catch(() => {}).then(() => this.activateLanguageServer(index));
+    const switching = this.lsSwitchQueue.catch(() => {}).then(() => this.activateLanguageServer(index));
+    this.lsSwitchQueue = switching;
+    // Show the spinner until the latest requested switch settles (earlier ones are superseded)
+    this.lsSwitching = true;
+    this.lsControls?.update();
+    void switching
+      .catch(() => {})
+      .finally(() => {
+        if (this.lsSwitchQueue !== switching) return;
+        this.lsSwitching = false;
+        this.lsControls?.update();
+      });
     this.lsSwitchQueue.catch((error) => {
       if (!this.destroyed) this.showNotification("languageServer", String(error));
     });
@@ -1005,6 +1018,7 @@ export class SparqlEditor extends EventEmitter implements IEditor {
       getServers: () =>
         (this.config.languageServers ?? []).map((s) => ({ label: s.label, description: s.description })),
       getActiveIndex: () => this.activeLanguageServerIndex,
+      getLoadingIndex: () => (this.lsSwitching ? this.requestedLanguageServerIndex : -1),
       isConfigurable: (i) => {
         const def = (this.config.languageServers ?? [])[i];
         return !!def && !isLocalServer(def) && !!(def.configSchema && def.configCallback);
