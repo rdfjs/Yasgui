@@ -57,13 +57,14 @@ export function getAjaxConfig(editor: IEditor, _config?: EditorAjaxConfig): Popu
 
 export async function executeQuery(editor: IEditor, config?: EditorAjaxConfig): Promise<any> {
   const queryStart = Date.now();
+  let abortController: AbortController | undefined;
   try {
     editor.emit("queryBefore", config);
     const populatedConfig = getAjaxConfig(editor, config);
     if (!populatedConfig) {
       return; // Nothing to query
     }
-    const abortController = new AbortController();
+    abortController = new AbortController();
 
     const fetchOptions: RequestInit = {
       method: populatedConfig.reqMethod,
@@ -114,7 +115,7 @@ export async function executeQuery(editor: IEditor, config?: EditorAjaxConfig): 
     editor.emit("queryResults", queryResponse.content, Date.now() - queryStart);
     return queryResponse;
   } catch (e) {
-    if (e instanceof Error && e.message === "Aborted") {
+    if (abortController?.signal.aborted) {
       // The query was aborted. We should not do or draw anything
     } else {
       editor.emit("queryResponse", e, Date.now() - queryStart);

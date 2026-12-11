@@ -203,6 +203,8 @@ export interface IEditor {
 
   query(config?: any): Promise<any>;
   abortQuery(): void;
+  /** Whether the running query belongs to what the editor shows; false keeps the run button idle. */
+  showRunningQuery?(shown: boolean): void;
   /** Build the request arguments for the current query against the given request config. */
   getUrlArguments(requestConfig: any): RequestArgs;
 

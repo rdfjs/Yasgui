@@ -165,6 +165,12 @@ export class SparqlEditor extends EventEmitter {
   private lsControls?: LanguageServerControls;
 
   private req?: Request;
+  /** False while the running query belongs to something the editor is not showing, see showRunningQuery. */
+  private runningQueryShown = true;
+  /** The running request as far as the run button is concerned: none while it is not shown. */
+  private get shownReq(): Request | undefined {
+    return this.runningQueryShown ? this.req : undefined;
+  }
   private abortController?: AbortController;
   private queryStatus?: "valid" | "error";
   private queryBtn?: HTMLButtonElement;
@@ -768,6 +774,8 @@ export class SparqlEditor extends EventEmitter {
   private handleQuery(_yasqe: SparqlEditor, req: Request, abortController?: AbortController) {
     this.req = req;
     this.abortController = abortController;
+    // A query the editor starts is always for what it shows
+    this.runningQueryShown = true;
     this.updateQueryButton();
   }
   private handleQueryResponse(_yasqe: SparqlEditor, _response: any, duration: number) {
@@ -947,7 +955,7 @@ export class SparqlEditor extends EventEmitter {
 
       this.queryBtn.onclick = () => {
         if (this.config.queryingDisabled) return; // Don't do anything
-        if (this.req) {
+        if (this.shownReq) {
           this.abortQuery();
         } else {
           this.query().catch(() => {}); //catch this to avoid unhandled rejection
@@ -1066,7 +1074,7 @@ export class SparqlEditor extends EventEmitter {
     } else {
       removeClass(this.queryBtn, "query_disabled");
       // While a query runs the button aborts it, and shows a stop square instead of the play icon
-      const label = this.req ? "Abort query" : "Run query";
+      const label = this.shownReq ? "Abort query" : "Run query";
       this.queryBtn.title = label;
       this.queryBtn.setAttribute("aria-label", label);
     }
@@ -1083,10 +1091,10 @@ export class SparqlEditor extends EventEmitter {
     /**
      * Set/remove spinner if needed
      */
-    if (this.req && this.queryBtn.className.indexOf("busy") < 0) {
+    if (this.shownReq && this.queryBtn.className.indexOf("busy") < 0) {
       this.queryBtn.className = this.queryBtn.className += " busy";
     }
-    if (!this.req && this.queryBtn.className.indexOf("busy") >= 0) {
+    if (!this.shownReq && this.queryBtn.className.indexOf("busy") >= 0) {
       this.queryBtn.className = this.queryBtn.className.replace("busy", "");
     }
   }
@@ -1246,6 +1254,15 @@ export class SparqlEditor extends EventEmitter {
       }
       this.emit("queryAbort", this.req);
     }
+  }
+  /**
+   * Tell the editor whether its running query belongs to what it currently shows. SparqlStudio shares
+   * one editor between its tabs and passes false while another tab's query runs: the run button
+   * then stays idle, and clicking it starts a new query (which replaces the running one).
+   */
+  public showRunningQuery(shown: boolean) {
+    this.runningQueryShown = shown;
+    this.updateQueryButton();
   }
 
   public expandEditor() {

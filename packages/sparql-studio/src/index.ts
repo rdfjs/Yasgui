@@ -297,6 +297,8 @@ export class SparqlStudio extends EventEmitter {
       this.yasqeWrapperEl.parentNode.removeChild(this.yasqeWrapperEl);
     }
     if (this.yasqeWrapperEl) yasqeContainer.appendChild(this.yasqeWrapperEl);
+    // The run button only shows a running query on the tab that started it
+    this.editor?.showRunningQuery?.(!this.queryingTab || this.queryingTab === tab);
     this.updateEditorsContent(tab);
   }
 
