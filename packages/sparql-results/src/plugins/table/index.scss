@@ -8,6 +8,18 @@ Delimiters used by datatables
 */
 
 .sparql-results {
+  // Result columns stay left-aligned like the rest of the table. In simple view plain numbers and dates
+  // make DataTables type the column, which right-aligns it against the edge of the panel.
+  table.dataTable th.dt-type-numeric,
+  table.dataTable td.dt-type-numeric,
+  table.dataTable th.dt-type-date,
+  table.dataTable td.dt-type-date {
+    text-align: start;
+    div.dt-column-header {
+      flex-direction: row;
+    }
+  }
+
   // Row-number (first) column: center it, overriding DataTables' automatic numeric right-align.
   // Not nested under .dataTables_wrapper because DataTables 2.x wraps the table in .dt-layout-* instead.
   table.dataTable td.rowNumberCol {
