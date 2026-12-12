@@ -11,8 +11,8 @@ import { ensureSyntaxTree, syntaxTree } from "@codemirror/language";
 import { insertCompletionText, pickedCompletion } from "@codemirror/autocomplete";
 import type { Completion, CompletionContext, CompletionResult, CompletionSource } from "@codemirror/autocomplete";
 import type { Extension } from "@codemirror/state";
-import { getAjaxConfig, qlueLs } from "@rdfjs/sparql-utils";
-import type { Prefixes, PopulatedAjaxConfig } from "@rdfjs/sparql-utils";
+import { getAjaxConfig, selectQuery, qlueLs } from "@rdfjs/sparql-utils";
+import type { Prefixes, PopulatedAjaxConfig, SelectRequest } from "@rdfjs/sparql-utils";
 import type { SparqlEditor } from "../index";
 import { sparqlLanguage, keywordCompletionSource } from "./sparqlHighlight";
 import { termPosition } from "./sparqlContext";
@@ -90,24 +90,10 @@ function requestParams(request: PopulatedAjaxConfig): URLSearchParams {
 }
 
 // Run a SELECT query with the editor's request settings and collect the IRIs bound to ?term
-async function fetchTerms(
-  request: PopulatedAjaxConfig,
-  params: URLSearchParams,
-  query: string,
-  timeout: number,
-): Promise<string[]> {
+async function fetchTerms(request: SelectRequest, query: string, timeout: number): Promise<string[]> {
   try {
-    const url = new URL(request.url, window.location.href);
-    params.forEach((value, name) => url.searchParams.append(name, value));
-    url.searchParams.set("query", query);
-    const response = await fetch(url, {
-      headers: { ...request.headers, Accept: "application/sparql-results+json" },
-      credentials: request.withCredentials ? "include" : "same-origin",
-      signal: AbortSignal.timeout(timeout),
-    });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const terms = new Set<string>();
-    for (const binding of (await response.json()).results.bindings) {
+    for (const binding of (await selectQuery(request, query, timeout)).results.bindings) {
       if (binding.term?.type === "uri") terms.add(binding.term.value);
     }
     return [...terms];
@@ -248,10 +234,12 @@ export function localLanguageServer(options: LocalLanguageServerOptions = {}): L
     const key = `${request.url} ${params}`;
     let terms = cache.get(key);
     if (!terms) {
+      // Sent like the editor's own query: same method, headers and arguments
+      const select: SelectRequest = { ...request, params };
       terms = {
-        predicates: fetchTerms(request, params, options.predicatesQuery ?? DEFAULT_PREDICATES_QUERY, timeout),
-        classes: fetchTerms(request, params, options.classesQuery ?? DEFAULT_CLASSES_QUERY, timeout),
-        prefixes: options.prefixes ? Promise.resolve(options.prefixes) : qlueLs.fetchPrefixMap(request.url),
+        predicates: fetchTerms(select, options.predicatesQuery ?? DEFAULT_PREDICATES_QUERY, timeout),
+        classes: fetchTerms(select, options.classesQuery ?? DEFAULT_CLASSES_QUERY, timeout),
+        prefixes: options.prefixes ? Promise.resolve(options.prefixes) : qlueLs.fetchPrefixMap(request.url, select),
       };
       cache.set(key, terms);
     }

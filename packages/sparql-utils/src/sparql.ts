@@ -55,6 +55,44 @@ export function getAjaxConfig(editor: IEditor, _config?: EditorAjaxConfig): Popu
   };
 }
 
+/** The parts of a request configuration that apply to any query sent to its endpoint. */
+export interface SelectRequest {
+  url: string;
+  /** Defaults to GET. */
+  reqMethod?: "GET" | "POST";
+  headers?: { [key: string]: string };
+  withCredentials?: boolean;
+  /** Extra request arguments, e.g. `default-graph-uri`. */
+  params?: URLSearchParams;
+}
+
+/**
+ * Send a SELECT query with the given request settings and return its JSON results. For requests made
+ * besides the editor's own query (listing an endpoint's terms or prefixes), so they reach the
+ * endpoint the same way: GET puts the arguments in the URL, POST in a form-encoded body.
+ */
+export async function selectQuery(request: SelectRequest, query: string, timeout: number): Promise<any> {
+  const params = new URLSearchParams(request.params);
+  params.set("query", query);
+  const url = new URL(request.url, window.location.href);
+  const headers: { [key: string]: string } = { ...request.headers, Accept: "application/sparql-results+json" };
+  const init: RequestInit = {
+    method: request.reqMethod ?? "GET",
+    headers,
+    credentials: request.withCredentials ? "include" : "same-origin",
+    signal: AbortSignal.timeout(timeout),
+  };
+  if (init.method === "POST") {
+    headers["Content-Type"] = "application/x-www-form-urlencoded";
+    init.body = params.toString();
+  } else {
+    params.forEach((value, name) => url.searchParams.append(name, value));
+  }
+  const response = await fetch(url, init);
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return response.json();
+}
+
 export async function executeQuery(editor: IEditor, config?: EditorAjaxConfig): Promise<any> {
   const queryStart = Date.now();
   let abortController: AbortController | undefined;

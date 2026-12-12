@@ -11,6 +11,7 @@
  * @module qlueLs
  */
 import type { DeepPartial } from "../types";
+import { selectQuery, type SelectRequest } from "../sparql";
 
 /** SPARQL engines qlue-ls can tailor its behaviour to. */
 export type SparqlEngine = "QLever" | "GraphDB" | "Virtuoso" | "MillenniumDB" | "Blazegraph" | "Jena";
@@ -348,26 +349,21 @@ SELECT ?qls_label WHERE {
 /**
  * Fetch a prefix map from a SPARQL endpoint by querying for prefixes declared with SHACL
  * (`sh:prefix` / `sh:namespace`). Falls back to {@link fallbackPrefixMap} when the endpoint
- * exposes none or the request fails.
+ * exposes none or the request fails. Sent as a plain GET unless `request` gives other settings
+ * (method, headers, extra arguments).
  */
-export async function fetchPrefixMap(endpoint: string): Promise<PrefixMap> {
+export async function fetchPrefixMap(endpoint: string, request?: Omit<SelectRequest, "url">): Promise<PrefixMap> {
   const prefixes: PrefixMap = {};
   try {
-    const url = new URL(endpoint);
-    url.searchParams.set(
-      "query",
+    const result = await selectQuery(
+      { ...request, url: endpoint },
       `PREFIX sh: <http://www.w3.org/ns/shacl#>
       SELECT DISTINCT ?prefix ?namespace
       WHERE { [] sh:namespace ?namespace ; sh:prefix ?prefix}
       ORDER BY ?prefix`,
+      5000,
     );
-    const response = await fetch(url.toString(), {
-      method: "GET",
-      signal: AbortSignal.timeout(5000),
-      headers: { Accept: "application/sparql-results+json" },
-    });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const bindings = (await response.json()).results.bindings;
+    const bindings = result.results.bindings;
     const used = new Set<string>();
     bindings.forEach((b: any) => {
       const prefix = b.prefix.value;
