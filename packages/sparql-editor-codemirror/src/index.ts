@@ -161,6 +161,15 @@ const darkTheme = EditorView.theme(
   { dark: true },
 );
 
+// The selection is drawn behind the text, where the background of the active line would cover it:
+// drop that background while text is selected (as Monaco does).
+const activeLineBehindSelection: Extension = [
+  EditorView.editorAttributes.compute(["selection"], (state) => ({
+    class: state.selection.ranges.some((range) => !range.empty) ? "cm-hasSelection" : "",
+  })),
+  EditorView.baseTheme({ "&.cm-hasSelection .cm-activeLine": { backgroundColor: "transparent" } }),
+];
+
 // Detect the leading SPARQL prologue (the contiguous run of PREFIX/BASE declarations) for folding
 function prologueFoldRange(state: EditorState): { headFrom: number; from: number; to: number } | null {
   const doc = state.doc;
@@ -344,6 +353,7 @@ export class SparqlEditor extends EventEmitter implements IEditor {
     if (c.highlightActiveLine) {
       base.push(highlightActiveLineGutter());
       base.push(highlightActiveLine());
+      base.push(activeLineBehindSelection);
     }
     base.push(highlightSpecialChars());
     base.push(history());

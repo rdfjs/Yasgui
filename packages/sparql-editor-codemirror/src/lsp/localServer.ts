@@ -11,6 +11,7 @@ import { ensureSyntaxTree, syntaxTree } from "@codemirror/language";
 import { insertCompletionText, pickedCompletion } from "@codemirror/autocomplete";
 import type { Completion, CompletionContext, CompletionResult, CompletionSource } from "@codemirror/autocomplete";
 import type { Extension } from "@codemirror/state";
+import type { Tree } from "@lezer/common";
 import { getAjaxConfig, selectQuery, qlueLs } from "@rdfjs/sparql-utils";
 import type { Prefixes, PopulatedAjaxConfig, SelectRequest } from "@rdfjs/sparql-utils";
 import type { SparqlEditor } from "../index";
@@ -63,7 +64,9 @@ const DEFAULT_CLASSES_QUERY = "SELECT DISTINCT ?term WHERE { ?s a ?term } LIMIT 
 const IRI_TOKEN = /^<[^\s<>"{}|^`\\]*$/;
 const NAME_TOKEN = /^[\w.-]*:?[\w.-]*$/;
 const TERM_BEFORE_CURSOR = /<[^\s<>"{}|^`\\]*$|[\w.-]*:?[\w.-]*$/;
-const VARIABLE_TOKEN = /^[?$]\w*$/;
+// A variable, whose name may hold any letter or digit (`?été`)
+const VARIABLE_TOKEN = /^[?$][\p{L}\p{N}_]*$/u;
+const VARIABLE_BEFORE_CURSOR = /[?$][\p{L}\p{N}_]*$/u;
 
 /** What is known about an endpoint, fetched once. Failed requests resolve to an empty list. */
 interface EndpointTerms {
@@ -123,12 +126,15 @@ function completionResult(
   };
 }
 
-// Suggest the variables used elsewhere in the query
-function variableCompletion(context: CompletionContext, token: Token): CompletionResult | null {
+// Suggest the variables used elsewhere in the query. They are read from the syntax tree, so that a
+// `?` or `$` in a comment, a string or an IRI is not taken for one.
+function variableCompletion(context: CompletionContext, tree: Tree, token: Token): CompletionResult | null {
   const names = new Set<string>();
-  for (const match of context.state.doc.toString().matchAll(/[?$](\w+)/g)) {
-    if (match.index !== token.from) names.add(match[1]);
-  }
+  tree.iterate({
+    enter: (node) => {
+      if (node.name === "Var" && node.from !== token.from) names.add(context.state.sliceDoc(node.from + 1, node.to));
+    },
+  });
   const options = [...names].map((name) => ({ label: token.text[0] + name, type: "variable" }));
   return completionResult(context, token, options, VARIABLE_TOKEN);
 }
@@ -178,8 +184,9 @@ function completionSource(editor: SparqlEditor, loadTerms: () => EndpointTerms |
     const node = tree.resolveInner(context.pos, -1).name;
     if (node === "Comment" || node === "String" || node === "Langtag") return null;
 
-    const variable = context.matchBefore(/[?$]\w*$/);
-    if (variable) return variableCompletion(context, variable);
+    // A `?` inside an IRI starts its query string, not a variable
+    const variable = node === "IriRef" ? null : context.matchBefore(VARIABLE_BEFORE_CURSOR);
+    if (variable) return variableCompletion(context, tree, variable);
 
     const token = context.matchBefore(TERM_BEFORE_CURSOR) ?? { from: context.pos, text: "" };
     const position = termPosition(tree, token.from, (from, to) => state.sliceDoc(from, to));
