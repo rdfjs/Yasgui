@@ -5,7 +5,7 @@
  * passing your own options as second argument to the YASQE constructor
  */
 import { default as Yasqe, Config, PlainRequestConfig } from "./";
-import * as queryString from "query-string";
+import queryString from "query-string";
 import CodeMirror from "codemirror";
 //need to pass Yasqe object as argument, as the imported version might not have inherited all (e.g. `fold`) props of Codemirror yet
 export default function get() {
