@@ -5,7 +5,7 @@ import { getPrefixesFromQuery, addPrefixes, removePrefixes, Prefixes } from "./p
 import { getPreviousNonWsToken, getNextNonWsToken, getCompleteToken } from "./tokenUtils";
 import * as sparql11Mode from "../grammar/tokenizer";
 import { Storage as YStorage } from "@zazuko/yasgui-utils";
-import * as queryString from "query-string";
+import queryString, { type ParsedQuery } from "query-string";
 import tooltip from "./tooltip";
 import { drawSvgStringAsElement, addClass, removeClass } from "@zazuko/yasgui-utils";
 import * as Sparql from "./sparql";
@@ -836,7 +836,7 @@ export class Yasqe extends CodeMirror {
   }
   public getUrlParams() {
     //first try hash
-    let urlParams: queryString.ParsedQuery = {};
+    let urlParams: ParsedQuery = {};
     if (window.location.hash.length > 1) {
       //firefox does some decoding if we're using window.location.hash (e.g. the + sign in contentType settings)
       //Don't want this. So simply get the hash string ourselves
@@ -848,14 +848,14 @@ export class Yasqe extends CodeMirror {
     }
     return urlParams;
   }
-  public configToQueryParams(): queryString.ParsedQuery {
+  public configToQueryParams(): ParsedQuery {
     //extend existing link, so first fetch current arguments
     var urlParams: any = {};
     if (window.location.hash.length > 1) urlParams = queryString.parse(window.location.hash);
     urlParams["query"] = this.getValue();
     return urlParams;
   }
-  public queryParamsToConfig(params: queryString.ParsedQuery) {
+  public queryParamsToConfig(params: ParsedQuery) {
     if (params && params.query && typeof params.query === "string") {
       this.setValue(params.query);
     }

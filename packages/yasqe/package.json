@@ -44,7 +44,7 @@
     "@zazuko/yasgui-utils": "^4.6.2",
     "codemirror": "^5.51.0",
     "lodash-es": "^4.18.1",
-    "query-string": "^6.10.1"
+    "query-string": "^10.0.1"
   },
   "devDependencies": {
     "@types/codemirror": "0.0.100",
